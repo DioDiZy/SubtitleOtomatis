@@ -1,0 +1,1367 @@
+<!DOCTYPE html>
+<html lang="id" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AesthetiSub Live — Realtime Aesthetic Subtitle Studio</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts untuk Antarmuka & Preset Subtitle Estetik -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Inter:wght@400;500;600;700&family=Montserrat:wght@600;700;800;900&family=Playfair+Display:ital,wght@0,600;0,700;1,600&family=Plus+Jakarta+Sans:wght@500;600;700;800&family=Poppins:wght@500;600;700;800&family=Space+Grotesk:wght@600;700&display=swap" rel="stylesheet">
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                    },
+                    colors: {
+                        studio: {
+                            950: '#09090b',
+                            900: '#121216',
+                            850: '#18181f',
+                            800: '#22222b',
+                            700: '#2e2e3a',
+                            accent: '#8b5cf6',
+                            accentHover: '#7c3aed',
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+
+    <style>
+        /* Custom Scrollbar untuk Studio Dark Mode */
+        ::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #121216;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #2e2e3a;
+            border-radius: 9999px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #4b4b5e;
+        }
+
+        /* Pola Kotak-kotak (Checkerboard) untuk Mode Transparan */
+        .bg-checkerboard {
+            background-color: #141418;
+            background-image: 
+                linear-gradient(45deg, #1d1d24 25%, transparent 25%), 
+                linear-gradient(-45deg, #1d1d24 25%, transparent 25%), 
+                linear-gradient(45deg, transparent 75%, #1d1d24 75%), 
+                linear-gradient(-45deg, transparent 75%, #1d1d24 75%);
+            background-size: 24px 24px;
+            background-position: 0 0, 0 12px, 12px -12px, -12px 0px;
+        }
+
+        /* Animasi Subtitle Masuk & Keluar */
+        @keyframes subFadeUp {
+            0% { opacity: 0; transform: translateY(14px) scale(0.97); }
+            100% { opacity: 1; transform: translateY(0) scale(1); }
+        }
+        @keyframes subPopBounce {
+            0% { opacity: 0; transform: scale(0.82); }
+            65% { opacity: 1; transform: scale(1.04); }
+            100% { opacity: 1; transform: scale(1); }
+        }
+        @keyframes subSlideRight {
+            0% { opacity: 0; transform: translateX(-18px); }
+            100% { opacity: 1; transform: translateX(0); }
+        }
+        @keyframes wordPop {
+            0% { transform: scale(0.92); opacity: 0.7; }
+            60% { transform: scale(1.06); opacity: 1; }
+            100% { transform: scale(1); opacity: 1; }
+        }
+
+        .anim-fade-up {
+            animation: subFadeUp 0.28s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+        }
+        .anim-pop-bounce {
+            animation: subPopBounce 0.32s cubic-bezier(0.34, 1.56, 0.64, 1) forwards;
+        }
+        .anim-slide {
+            animation: subSlideRight 0.25s ease-out forwards;
+        }
+        .word-active-pop {
+            display: inline-block;
+            animation: wordPop 0.18s ease-out forwards;
+        }
+
+        /* Efek Outline Teks Tajam (Stroke) */
+        .text-stroke-strong {
+            -webkit-text-stroke: 2px #000000;
+            paint-order: stroke fill;
+            text-shadow: 0 4px 12px rgba(0, 0, 0, 0.75);
+        }
+        .text-stroke-soft {
+            -webkit-text-stroke: 1px rgba(0, 0, 0, 0.55);
+            paint-order: stroke fill;
+            text-shadow: 0 2px 8px rgba(0, 0, 0, 0.45);
+        }
+        .text-glow-cyber {
+            text-shadow: 
+                0 0 8px rgba(34, 211, 238, 0.85),
+                0 0 20px rgba(232, 121, 249, 0.65),
+                0 2px 4px rgba(0, 0, 0, 0.9);
+        }
+        .text-cinema-shadow {
+            text-shadow: 
+                0 2px 2px rgba(0, 0, 0, 0.95),
+                0 4px 12px rgba(0, 0, 0, 0.85);
+        }
+
+        /* Transisi Sembunyikan UI saat Broadcast Mode */
+        body.broadcast-mode #control-sidebar,
+        body.broadcast-mode #top-header,
+        body.broadcast-mode #stage-toolbar {
+            display: none !important;
+        }
+        body.broadcast-mode #stage-wrapper {
+            padding: 0 !important;
+        }
+        body.broadcast-mode #preview-stage {
+            border-radius: 0 !important;
+            border: none !important;
+            height: 100vh !important;
+            width: 100vw !important;
+        }
+        body.broadcast-mode #broadcast-exit-pill {
+            opacity: 0;
+            pointer-events: auto;
+        }
+        body.broadcast-mode #broadcast-exit-pill:hover {
+            opacity: 1;
+        }
+
+        /* Custom Range Input */
+        input[type="range"] {
+            -webkit-appearance: none;
+            background: #2e2e3a;
+            height: 5px;
+            border-radius: 999px;
+        }
+        input[type="range"]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            width: 15px;
+            height: 15px;
+            border-radius: 50%;
+            background: #8b5cf6;
+            cursor: pointer;
+            border: 2px solid #ffffff;
+            box-shadow: 0 0 6px rgba(139, 92, 246, 0.6);
+        }
+    </style>
+</head>
+<body class="bg-studio-950 text-zinc-100 h-screen w-screen overflow-hidden flex flex-col select-none">
+
+    <!-- Notifikasi Toast (Pengganti alert) -->
+    <div id="toast-container" class="fixed top-4 right-4 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+    <!-- Pill Keluar dari Mode Broadcast (Muncul saat di-hover di pojok kanan atas) -->
+    <button id="broadcast-exit-pill" onclick="toggleBroadcastMode()" title="Tekan tombol H pada keyboard untuk kembali"
+        class="hidden fixed top-4 right-4 z-50 bg-studio-900/90 hover:bg-studio-800 text-white border border-zinc-700/80 backdrop-blur-md px-4 py-2 rounded-full text-xs font-medium shadow-2xl flex items-center gap-2 transition-opacity duration-300 cursor-pointer">
+        <i data-lucide="eye" class="w-3.5 h-3.5 text-violet-400"></i>
+        <span>Tampilkan Kontrol (Tombol H)</span>
+    </button>
+
+    <!-- HEADER UTAMA -->
+    <header id="top-header" class="h-14 bg-studio-900 border-b border-zinc-800/80 px-4 flex items-center justify-between shrink-0 z-20">
+        <!-- Brand Logo -->
+        <div class="flex items-center gap-3">
+            <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-violet-600 via-fuchsia-600 to-pink-500 flex items-center justify-center shadow-lg shadow-violet-500/20">
+                <i data-lucide="captions" class="w-5 h-5 text-white"></i>
+            </div>
+            <div>
+                <div class="flex items-center gap-2">
+                    <h1 class="font-bold text-sm sm:text-base tracking-tight text-white">AesthetiSub <span class="text-violet-400">Live</span></h1>
+                    <span class="text-[10px] font-semibold uppercase tracking-wider px-2 py-0.5 rounded-full bg-violet-500/15 text-violet-300 border border-violet-500/30">Studio v2.0</span>
+                </div>
+                <p class="text-[11px] text-zinc-400 hidden sm:block">Realtime Aesthetic Subtitle Engine untuk TikTok Live & OBS</p>
+            </div>
+        </div>
+
+        <!-- Status & Audio Visualizer Tengah -->
+        <div class="flex items-center gap-3 bg-studio-950/90 border border-zinc-800 px-3.5 py-1.5 rounded-full">
+            <!-- Status Dot -->
+            <div class="flex items-center gap-2">
+                <span id="status-dot" class="w-2.5 h-2.5 rounded-full bg-zinc-500 transition-colors"></span>
+                <span id="status-text" class="text-xs font-semibold text-zinc-300">Standby</span>
+            </div>
+            <div class="h-3.5 w-[1px] bg-zinc-800"></div>
+            <!-- Realtime Audio Visualizer Bars -->
+            <div id="audio-visualizer" class="flex items-end gap-1 h-4 w-16 justify-center" title="Level Volume Mikrofon">
+                <div class="w-1 bg-violet-500 rounded-full transition-all duration-75 h-1"></div>
+                <div class="w-1 bg-fuchsia-500 rounded-full transition-all duration-75 h-1"></div>
+                <div class="w-1 bg-pink-500 rounded-full transition-all duration-75 h-1"></div>
+                <div class="w-1 bg-violet-400 rounded-full transition-all duration-75 h-1"></div>
+                <div class="w-1 bg-indigo-400 rounded-full transition-all duration-75 h-1"></div>
+                <div class="w-1 bg-violet-500 rounded-full transition-all duration-75 h-1"></div>
+                <div class="w-1 bg-fuchsia-400 rounded-full transition-all duration-75 h-1"></div>
+            </div>
+        </div>
+
+        <!-- Tombol Aksi Kanan -->
+        <div class="flex items-center gap-2">
+            <button onclick="openObsModal()" class="px-3 py-1.5 rounded-xl bg-studio-800 hover:bg-studio-700 text-zinc-200 border border-zinc-700/70 text-xs font-medium flex items-center gap-1.5 transition cursor-pointer">
+                <i data-lucide="cast" class="w-3.5 h-3.5 text-emerald-400"></i>
+                <span class="hidden md:inline">Integrasi OBS / TikTok</span>
+            </button>
+
+            <button onclick="toggleBroadcastMode()" title="Sembunyikan UI untuk tangkapan layar penuh (Shortcut: H)"
+                class="px-3 py-1.5 rounded-xl bg-studio-800 hover:bg-studio-700 text-zinc-200 border border-zinc-700/70 text-xs font-medium flex items-center gap-1.5 transition cursor-pointer">
+                <i data-lucide="maximize-2" class="w-3.5 h-3.5 text-violet-400"></i>
+                <span class="hidden sm:inline">Mode Broadcast</span>
+                <kbd class="hidden lg:inline-block ml-1 px-1.5 py-0.2 text-[10px] bg-studio-950 rounded border border-zinc-700 text-zinc-400">H</kbd>
+            </button>
+
+            <button id="btn-mic-toggle" onclick="toggleMicrophone()"
+                class="px-4 py-1.5 rounded-xl bg-gradient-to-r from-violet-600 to-fuchsia-600 hover:from-violet-500 hover:to-fuchsia-500 text-white font-semibold text-xs shadow-lg shadow-violet-600/25 flex items-center gap-2 transition cursor-pointer">
+                <i id="mic-icon" data-lucide="mic" class="w-3.5 h-3.5"></i>
+                <span id="mic-btn-label">Mulai Subtitle</span>
+            </button>
+        </div>
+    </header>
+
+    <!-- WORKSPACE UTAMA (SIDEBAR KONTROL + STAGE PREVIEW) -->
+    <main class="flex-1 flex flex-col lg:flex-row overflow-hidden">
+
+        <!-- PANEL KONTROL KIRI / BAWAH -->
+        <aside id="control-sidebar" class="w-full lg:w-[370px] xl:w-[400px] bg-studio-900 border-t lg:border-t-0 lg:border-r border-zinc-800/80 flex flex-col order-2 lg:order-1 h-[48vh] lg:h-full shrink-0">
+            
+            <!-- Navigasi Tab Kontrol -->
+            <div class="grid grid-cols-3 border-b border-zinc-800/80 bg-studio-950/50 p-1.5 gap-1 shrink-0">
+                <button onclick="switchTab('presets')" id="tab-btn-presets" class="tab-btn active py-2 px-2 rounded-lg text-xs font-semibold flex items-center justify-center gap-1.5 bg-studio-800 text-white shadow-sm transition cursor-pointer">
+                    <i data-lucide="sparkles" class="w-3.5 h-3.5 text-violet-400"></i>
+                    <span>Tema & Gaya</span>
+                </button>
+                <button onclick="switchTab('custom')" id="tab-btn-custom" class="tab-btn py-2 px-2 rounded-lg text-xs font-medium flex items-center justify-center gap-1.5 text-zinc-400 hover:text-zinc-200 transition cursor-pointer">
+                    <i data-lucide="sliders-horizontal" class="w-3.5 h-3.5"></i>
+                    <span>Kustomisasi</span>
+                </button>
+                <button onclick="switchTab('audio')" id="tab-btn-audio" class="tab-btn py-2 px-2 rounded-lg text-xs font-medium flex items-center justify-center gap-1.5 text-zinc-400 hover:text-zinc-200 transition cursor-pointer">
+                    <i data-lucide="mic-2" class="w-3.5 h-3.5"></i>
+                    <span>Suara & Bahasa</span>
+                </button>
+            </div>
+
+            <!-- Isi Panel Scrollable -->
+            <div class="flex-1 overflow-y-auto p-4 space-y-5">
+
+                <!-- TAB 1: TEMA ESTETIK SIAP PAKAI (1-KLIK) -->
+                <div id="tab-panel-presets" class="space-y-4">
+                    <div>
+                        <label class="text-xs font-semibold uppercase tracking-wider text-zinc-400 block mb-2.5">Preset Tema Estetik (1-Klik)</label>
+                        <div class="grid grid-cols-1 gap-2.5">
+                            <!-- Preset 1: TikTok Viral Pop -->
+                            <button onclick="applyPreset('tiktok')" id="preset-card-tiktok" class="preset-card group text-left p-3 rounded-xl border-2 border-violet-500 bg-studio-850 hover:bg-studio-800 transition cursor-pointer relative overflow-hidden">
+                                <div class="flex items-center justify-between mb-1">
+                                    <span class="font-bold text-xs text-white flex items-center gap-1.5">
+                                        🔥 TikTok Viral Pop
+                                    </span>
+                                    <span class="text-[10px] px-2 py-0.5 rounded-full bg-amber-400/20 text-amber-300 font-semibold">Terpopuler</span>
+                                </div>
+                                <p class="text-[11px] text-zinc-400 mb-2">Font tebal, outline hitam tegas, highlight kata aktif kuning neon.</p>
+                                <div class="bg-zinc-950/80 rounded-lg py-2 px-3 text-center">
+                                    <span style="font-family: 'Montserrat', sans-serif; font-weight: 900;" class="text-sm text-white text-stroke-strong">HALO <span class="text-yellow-300">GUYS</span> WELCOME!</span>
+                                </div>
+                            </button>
+
+                            <!-- Preset 2: Kawaii Pastel -->
+                            <button onclick="applyPreset('kawaii')" id="preset-card-kawaii" class="preset-card group text-left p-3 rounded-xl border border-zinc-800 bg-studio-850 hover:bg-studio-800 transition cursor-pointer">
+                                <div class="flex items-center justify-between mb-1">
+                                    <span class="font-bold text-xs text-pink-200 flex items-center gap-1.5">
+                                        🌸 Kawaii Pastel
+                                    </span>
+                                    <span class="text-[10px] px-2 py-0.5 rounded-full bg-pink-500/20 text-pink-300 font-medium">Aesthetic</span>
+                                </div>
+                                <p class="text-[11px] text-zinc-400 mb-2">Glassmorphism pink lembut, sudut membulat, font bulat manis.</p>
+                                <div class="bg-zinc-950/80 rounded-lg py-2 px-3 flex justify-center">
+                                    <span style="font-family: 'Fredoka', sans-serif; font-weight: 600; background: rgba(253, 242, 248, 0.92); color: #831843;" class="text-xs px-3 py-1 rounded-2xl shadow-sm">Makasih udah mampir <span style="color: #db2777;">yaa~ ✨</span></span>
+                                </div>
+                            </button>
+
+                            <!-- Preset 3: Podcast Minimalist -->
+                            <button onclick="applyPreset('podcast')" id="preset-card-podcast" class="preset-card group text-left p-3 rounded-xl border border-zinc-800 bg-studio-850 hover:bg-studio-800 transition cursor-pointer">
+                                <div class="flex items-center justify-between mb-1">
+                                    <span class="font-bold text-xs text-zinc-100 flex items-center gap-1.5">
+                                        🎙️ Podcast Minimalist
+                                    </span>
+                                    <span class="text-[10px] px-2 py-0.5 rounded-full bg-zinc-700 text-zinc-300 font-medium">Clean</span>
+                                </div>
+                                <p class="text-[11px] text-zinc-400 mb-2">Pill gelap semi-transparan, teks putih bersih, tipografi modern.</p>
+                                <div class="bg-zinc-950/80 rounded-lg py-2 px-3 flex justify-center">
+                                    <span style="font-family: 'Plus Jakarta Sans', sans-serif; font-weight: 600; background: rgba(15, 15, 20, 0.85);" class="text-xs text-white px-3.5 py-1 rounded-full border border-white/10">Jadi cerita awalnya tuh <span class="text-violet-300">begini...</span></span>
+                                </div>
+                            </button>
+
+                            <!-- Preset 4: Cyberpunk Neon -->
+                            <button onclick="applyPreset('cyberpunk')" id="preset-card-cyberpunk" class="preset-card group text-left p-3 rounded-xl border border-zinc-800 bg-studio-850 hover:bg-studio-800 transition cursor-pointer">
+                                <div class="flex items-center justify-between mb-1">
+                                    <span class="font-bold text-xs text-cyan-300 flex items-center gap-1.5">
+                                        ⚡ Cyberpunk Neon
+                                    </span>
+                                    <span class="text-[10px] px-2 py-0.5 rounded-full bg-cyan-500/20 text-cyan-300 font-medium">Gaming</span>
+                                </div>
+                                <p class="text-[11px] text-zinc-400 mb-2">Teks cyan & magenta dengan efek glow neon futuristik.</p>
+                                <div class="bg-zinc-950/80 rounded-lg py-2 px-3 text-center">
+                                    <span style="font-family: 'Space Grotesk', sans-serif; font-weight: 700;" class="text-sm text-cyan-300 text-glow-cyber">LET'S GO <span class="text-fuchsia-400">CLUTCH!</span></span>
+                                </div>
+                            </button>
+
+                            <!-- Preset 5: Cinema Subtitle -->
+                            <button onclick="applyPreset('cinema')" id="preset-card-cinema" class="preset-card group text-left p-3 rounded-xl border border-zinc-800 bg-studio-850 hover:bg-studio-800 transition cursor-pointer">
+                                <div class="flex items-center justify-between mb-1">
+                                    <span class="font-bold text-xs text-amber-200 flex items-center gap-1.5">
+                                        🎬 Cinema Subtitle
+                                    </span>
+                                    <span class="text-[10px] px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-200 font-medium">Klasik</span>
+                                </div>
+                                <p class="text-[11px] text-zinc-400 mb-2">Kuning klasik sinema dengan drop shadow tajam tanpa kotak.</p>
+                                <div class="bg-zinc-950/80 rounded-lg py-2 px-3 text-center">
+                                    <span style="font-family: 'Poppins', sans-serif; font-weight: 600; color: #fde047;" class="text-xs text-cinema-shadow">Malam ini kita mulai petualangan baru.</span>
+                                </div>
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Uji Coba Teks Simulasi -->
+                    <div class="pt-2 border-t border-zinc-800/80">
+                        <label class="text-xs font-semibold text-zinc-300 block mb-1.5">Tes Tampilan Subtitle (Simulasi)</label>
+                        <div class="flex gap-2">
+                            <input type="text" id="test-subtitle-input" placeholder="Ketik teks uji coba di sini..."
+                                class="flex-1 bg-studio-950 border border-zinc-800 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-violet-500">
+                            <button onclick="triggerTestSubtitle()" class="px-3 py-2 rounded-xl bg-violet-600 hover:bg-violet-500 text-white text-xs font-semibold transition cursor-pointer">
+                                Tes
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- TAB 2: KUSTOMISASI MANUAL ESTETIKA -->
+                <div id="tab-panel-custom" class="hidden space-y-4">
+                    
+                    <!-- Tipografi -->
+                    <div class="space-y-3 bg-studio-850/70 p-3.5 rounded-xl border border-zinc-800/80">
+                        <h3 class="text-xs font-semibold text-violet-300 flex items-center gap-1.5">
+                            <i data-lucide="type" class="w-3.5 h-3.5"></i> Tipografi & Huruf
+                        </h3>
+                        
+                        <div>
+                            <label class="text-[11px] text-zinc-400 block mb-1">Jenis Font Google</label>
+                            <select id="ctrl-font-family" onchange="updateStyleFromControls()" class="w-full bg-studio-950 border border-zinc-800 rounded-lg px-2.5 py-2 text-xs text-white focus:outline-none focus:border-violet-500">
+                                <option value="'Montserrat', sans-serif">Montserrat (Tegas & Viral)</option>
+                                <option value="'Plus Jakarta Sans', sans-serif">Plus Jakarta Sans (Modern Bersih)</option>
+                                <option value="'Poppins', sans-serif">Poppins (Geometris Populer)</option>
+                                <option value="'Fredoka', sans-serif">Fredoka (Bulat Kawaii)</option>
+                                <option value="'Space Grotesk', sans-serif">Space Grotesk (Futuristik)</option>
+                                <option value="'Playfair Display', serif">Playfair Display (Elegan Editorial)</option>
+                            </select>
+                        </div>
+
+                        <div class="grid grid-cols-2 gap-2.5">
+                            <div>
+                                <div class="flex justify-between text-[11px] text-zinc-400 mb-1">
+                                    <span>Ukuran</span>
+                                    <span id="val-font-size" class="text-zinc-200 font-mono">36px</span>
+                                </div>
+                                <input type="range" id="ctrl-font-size" min="18" max="72" value="36" oninput="updateStyleFromControls()" class="w-full">
+                            </div>
+                            <div>
+                                <label class="text-[11px] text-zinc-400 block mb-1">Ketebalan</label>
+                                <select id="ctrl-font-weight" onchange="updateStyleFromControls()" class="w-full bg-studio-950 border border-zinc-800 rounded-lg px-2 py-1.5 text-xs text-white">
+                                    <option value="500">Medium (500)</option>
+                                    <option value="600">SemiBold (600)</option>
+                                    <option value="700">Bold (700)</option>
+                                    <option value="800">ExtraBold (800)</option>
+                                    <option value="900" selected>Black (900)</option>
+                                </select>
+                            </div>
+                        </div>
+
+                        <div>
+                            <label class="text-[11px] text-zinc-400 block mb-1">Format Kapitalisasi</label>
+                            <div class="grid grid-cols-4 gap-1 bg-studio-950 p-1 rounded-lg border border-zinc-800">
+                                <button type="button" onclick="setTextTransform('none')" data-transform="none" class="transform-btn py-1 rounded text-[11px] font-medium text-zinc-400 hover:text-white cursor-pointer">Normal</button>
+                                <button type="button" onclick="setTextTransform('uppercase')" data-transform="uppercase" class="transform-btn py-1 rounded text-[11px] font-semibold bg-violet-600 text-white cursor-pointer">BESAR</button>
+                                <button type="button" onclick="setTextTransform('lowercase')" data-transform="lowercase" class="transform-btn py-1 rounded text-[11px] font-medium text-zinc-400 hover:text-white cursor-pointer">kecil</button>
+                                <button type="button" onclick="setTextTransform('capitalize')" data-transform="capitalize" class="transform-btn py-1 rounded text-[11px] font-medium text-zinc-400 hover:text-white cursor-pointer">Judul</button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Warna & Kotak Latar -->
+                    <div class="space-y-3 bg-studio-850/70 p-3.5 rounded-xl border border-zinc-800/80">
+                        <h3 class="text-xs font-semibold text-pink-300 flex items-center gap-1.5">
+                            <i data-lucide="palette" class="w-3.5 h-3.5"></i> Warna, Kotak & Efek
+                        </h3>
+
+                        <div class="grid grid-cols-3 gap-2">
+                            <div>
+                                <label class="text-[10px] text-zinc-400 block mb-1">Teks Utama</label>
+                                <input type="color" id="ctrl-text-color" value="#ffffff" oninput="updateStyleFromControls()" class="w-full h-8 rounded-lg bg-studio-950 border border-zinc-700 cursor-pointer p-0.5">
+                            </div>
+                            <div>
+                                <label class="text-[10px] text-zinc-400 block mb-1">Highlight Kata</label>
+                                <input type="color" id="ctrl-highlight-color" value="#fde047" oninput="updateStyleFromControls()" class="w-full h-8 rounded-lg bg-studio-950 border border-zinc-700 cursor-pointer p-0.5">
+                            </div>
+                            <div>
+                                <label class="text-[10px] text-zinc-400 block mb-1">Latar Kotak</label>
+                                <input type="color" id="ctrl-bg-color" value="#000000" oninput="updateStyleFromControls()" class="w-full h-8 rounded-lg bg-studio-950 border border-zinc-700 cursor-pointer p-0.5">
+                            </div>
+                        </div>
+
+                        <div class="grid grid-cols-2 gap-2.5">
+                            <div>
+                                <div class="flex justify-between text-[11px] text-zinc-400 mb-1">
+                                    <span>Opasitas Kotak</span>
+                                    <span id="val-bg-opacity" class="text-zinc-200 font-mono">0%</span>
+                                </div>
+                                <input type="range" id="ctrl-bg-opacity" min="0" max="100" value="0" oninput="updateStyleFromControls()" class="w-full">
+                            </div>
+                            <div>
+                                <div class="flex justify-between text-[11px] text-zinc-400 mb-1">
+                                    <span>Sudut Bulat</span>
+                                    <span id="val-border-radius" class="text-zinc-200 font-mono">16px</span>
+                                </div>
+                                <input type="range" id="ctrl-border-radius" min="0" max="40" value="16" oninput="updateStyleFromControls()" class="w-full">
+                            </div>
+                        </div>
+
+                        <div class="grid grid-cols-2 gap-2.5">
+                            <div>
+                                <label class="text-[11px] text-zinc-400 block mb-1">Efek Outline / Shadow</label>
+                                <select id="ctrl-text-effect" onchange="updateStyleFromControls()" class="w-full bg-studio-950 border border-zinc-800 rounded-lg px-2 py-1.5 text-xs text-white">
+                                    <option value="stroke-strong" selected>Outline Hitam Tebal</option>
+                                    <option value="stroke-soft">Outline Halus</option>
+                                    <option value="cinema-shadow">Drop Shadow Sinema</option>
+                                    <option value="glow-cyber">Neon Cyber Glow</option>
+                                    <option value="none">Tanpa Efek</option>
+                                </select>
+                            </div>
+                            <div>
+                                <label class="text-[11px] text-zinc-400 block mb-1">Animasi Masuk</label>
+                                <select id="ctrl-animation" onchange="updateStyleFromControls()" class="w-full bg-studio-950 border border-zinc-800 rounded-lg px-2 py-1.5 text-xs text-white">
+                                    <option value="anim-pop-bounce" selected>Pop Bounce</option>
+                                    <option value="anim-fade-up">Fade Up Halus</option>
+                                    <option value="anim-slide">Slide Samping</option>
+                                    <option value="none">Instan (Tanpa Animasi)</option>
+                                </select>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Tata Letak & Posisi (Safe Area TikTok Live) -->
+                    <div class="space-y-3 bg-studio-850/70 p-3.5 rounded-xl border border-zinc-800/80">
+                        <h3 class="text-xs font-semibold text-emerald-300 flex items-center gap-1.5">
+                            <i data-lucide="layout" class="w-3.5 h-3.5"></i> Posisi & Safe Area TikTok
+                        </h3>
+
+                        <div>
+                            <label class="text-[11px] text-zinc-400 block mb-1">Posisi Vertikal</label>
+                            <div class="grid grid-cols-3 gap-1.5 bg-studio-950 p-1 rounded-lg border border-zinc-800">
+                                <button type="button" onclick="setSubtitlePosition('top')" data-pos="top" class="pos-btn py-1.5 rounded text-xs font-medium text-zinc-400 hover:text-white cursor-pointer">Atas</button>
+                                <button type="button" onclick="setSubtitlePosition('center')" data-pos="center" class="pos-btn py-1.5 rounded text-xs font-medium text-zinc-400 hover:text-white cursor-pointer">Tengah</button>
+                                <button type="button" onclick="setSubtitlePosition('bottom')" data-pos="bottom" class="pos-btn py-1.5 rounded text-xs font-semibold bg-violet-600 text-white cursor-pointer">Bawah</button>
+                            </div>
+                        </div>
+
+                        <div>
+                            <div class="flex justify-between text-[11px] text-zinc-400 mb-1">
+                                <span>Jarak Margin (Hindari Kolom Chat TikTok)</span>
+                                <span id="val-margin-v" class="text-zinc-200 font-mono">14%</span>
+                            </div>
+                            <input type="range" id="ctrl-margin-v" min="2" max="45" value="14" oninput="updateStyleFromControls()" class="w-full">
+                        </div>
+
+                        <div>
+                            <div class="flex justify-between text-[11px] text-zinc-400 mb-1">
+                                <span>Maksimal Kata per Baris</span>
+                                <span id="val-max-words" class="text-zinc-200 font-mono">8 kata</span>
+                            </div>
+                            <input type="range" id="ctrl-max-words" min="3" max="16" value="8" oninput="updateStyleFromControls()" class="w-full">
+                        </div>
+                    </div>
+                </div>
+
+                <!-- TAB 3: PENGATURAN SUARA, BAHASA & KAMERA -->
+                <div id="tab-panel-audio" class="hidden space-y-4">
+                    
+                    <!-- Bahasa Pengenalan Suara -->
+                    <div class="space-y-3 bg-studio-850/70 p-3.5 rounded-xl border border-zinc-800/80">
+                        <h3 class="text-xs font-semibold text-violet-300 flex items-center gap-1.5">
+                            <i data-lucide="languages" class="w-3.5 h-3.5"></i> Bahasa Pengenalan Suara
+                        </h3>
+                        
+                        <div>
+                            <label class="text-[11px] text-zinc-400 block mb-1">Pilih Bahasa Utama Pembicara</label>
+                            <select id="ctrl-language" onchange="changeRecognitionLanguage()" class="w-full bg-studio-950 border border-zinc-800 rounded-lg px-3 py-2 text-xs text-white focus:outline-none focus:border-violet-500">
+                                <option value="id-ID" selected>🇮🇩 Bahasa Indonesia (id-ID)</option>
+                                <option value="en-US">🇺🇸 English - US (en-US)</option>
+                                <option value="ja-JP">🇯🇵 日本語 - Jepang (ja-JP)</option>
+                                <option value="ko-KR">🇰🇷 한국어 - Korea (ko-KR)</option>
+                                <option value="ms-MY">🇲🇾 Bahasa Melayu (ms-MY)</option>
+                            </select>
+                        </div>
+
+                        <!-- Quick Switch Bilingual -->
+                        <div class="flex items-center justify-between pt-1">
+                            <span class="text-[11px] text-zinc-400">Switch Cepat:</span>
+                            <div class="flex gap-1.5">
+                                <button onclick="quickSetLang('id-ID')" class="px-2.5 py-1 rounded-md bg-studio-950 hover:bg-violet-600/30 border border-zinc-800 text-[11px] font-medium text-zinc-200 transition cursor-pointer">ID</button>
+                                <button onclick="quickSetLang('en-US')" class="px-2.5 py-1 rounded-md bg-studio-950 hover:bg-violet-600/30 border border-zinc-800 text-[11px] font-medium text-zinc-200 transition cursor-pointer">EN</button>
+                                <button onclick="quickSetLang('ja-JP')" class="px-2.5 py-1 rounded-md bg-studio-950 hover:bg-violet-600/30 border border-zinc-800 text-[11px] font-medium text-zinc-200 transition cursor-pointer">JP</button>
+                                <button onclick="quickSetLang('ko-KR')" class="px-2.5 py-1 rounded-md bg-studio-950 hover:bg-violet-600/30 border border-zinc-800 text-[11px] font-medium text-zinc-200 transition cursor-pointer">KR</button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Auto-Clear & Filter -->
+                    <div class="space-y-3 bg-studio-850/70 p-3.5 rounded-xl border border-zinc-800/80">
+                        <h3 class="text-xs font-semibold text-amber-300 flex items-center gap-1.5">
+                            <i data-lucide="timer" class="w-3.5 h-3.5"></i> Perilaku Subtitle Realtime
+                        </h3>
+
+                        <div>
+                            <div class="flex justify-between text-[11px] text-zinc-400 mb-1">
+                                <span>Auto-Clear (Hilang Otomatis saat Diam)</span>
+                                <span id="val-autoclear" class="text-zinc-200 font-mono">3.5 detik</span>
+                            </div>
+                            <input type="range" id="ctrl-autoclear" min="1" max="10" step="0.5" value="3.5" oninput="updateBehaviorControls()" class="w-full">
+                        </div>
+
+                        <label class="flex items-center justify-between cursor-pointer pt-1">
+                            <div>
+                                <span class="text-xs font-medium text-zinc-200 block">Filter Kata Kasar (Profanity Filter)</span>
+                                <span class="text-[10px] text-zinc-400">Sensor otomatis kata sensitif dengan tanda bintang (***)</span>
+                            </div>
+                            <input type="checkbox" id="ctrl-profanity" checked class="w-4 h-4 accent-violet-600 rounded cursor-pointer">
+                        </label>
+
+                        <label class="flex items-center justify-between cursor-pointer pt-1">
+                            <div>
+                                <span class="text-xs font-medium text-zinc-200 block">Auto-Reconnect Tanpa Henti</span>
+                                <span class="text-[10px] text-zinc-400">Menjaga mikrofon tetap aktif selama livestreaming</span>
+                            </div>
+                            <input type="checkbox" id="ctrl-autoreconnect" checked class="w-4 h-4 accent-violet-600 rounded cursor-pointer">
+                        </label>
+                    </div>
+
+                    <!-- Kontrol Kamera Webcam -->
+                    <div class="space-y-3 bg-studio-850/70 p-3.5 rounded-xl border border-zinc-800/80">
+                        <h3 class="text-xs font-semibold text-cyan-300 flex items-center gap-1.5">
+                            <i data-lucide="video" class="w-3.5 h-3.5"></i> Kamera Webcam (Opsional)
+                        </h3>
+                        <p class="text-[11px] text-zinc-400">Nyalakan kamera jika ingin langsung menampilkan wajah + subtitle dalam satu layar tanpa Chroma Key.</p>
+                        
+                        <div class="flex items-center gap-2">
+                            <button id="btn-webcam-toggle" onclick="toggleWebcam()" class="flex-1 py-2 px-3 rounded-xl bg-studio-950 hover:bg-studio-800 border border-zinc-700 text-xs font-semibold text-zinc-200 flex items-center justify-center gap-2 transition cursor-pointer">
+                                <i data-lucide="camera" class="w-3.5 h-3.5 text-cyan-400"></i>
+                                <span id="webcam-btn-label">Nyalakan Kamera</span>
+                            </button>
+                            <button onclick="toggleMirrorWebcam()" title="Balik Horizontal (Mirror)" class="p-2 rounded-xl bg-studio-950 hover:bg-studio-800 border border-zinc-700 text-zinc-300 transition cursor-pointer">
+                                <i data-lucide="flip-horizontal" class="w-4 h-4"></i>
+                            </button>
+                        </div>
+                    </div>
+
+                </div>
+            </div>
+        </aside>
+
+        <!-- AREA STAGE PREVIEW & OUTPUT STREAMING -->
+        <section id="stage-wrapper" class="flex-1 flex flex-col bg-studio-950 p-3 sm:p-5 overflow-hidden order-1 lg:order-2 relative">
+            
+            <!-- Toolbar Atas Stage (Pilihan Background Chroma Key & Rasio) -->
+            <div id="stage-toolbar" class="flex flex-wrap items-center justify-between gap-2 mb-3 bg-studio-900/90 border border-zinc-800/80 px-3.5 py-2 rounded-2xl shrink-0">
+                <div class="flex items-center gap-1.5">
+                    <span class="text-[11px] font-semibold text-zinc-400 mr-1 hidden sm:inline">Latar Output:</span>
+                    
+                    <button onclick="setStageBackground('green')" data-bg="green" class="bg-mode-btn px-2.5 py-1 rounded-lg text-[11px] font-semibold flex items-center gap-1.5 bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 cursor-pointer">
+                        <span class="w-2.5 h-2.5 rounded-full bg-[#00FF00] inline-block"></span>
+                        <span>Green Screen</span>
+                    </button>
+
+                    <button onclick="setStageBackground('blue')" data-bg="blue" class="bg-mode-btn px-2.5 py-1 rounded-lg text-[11px] font-medium flex items-center gap-1.5 bg-studio-950 text-zinc-400 border border-zinc-800 hover:text-zinc-200 cursor-pointer">
+                        <span class="w-2.5 h-2.5 rounded-full bg-[#0000FF] inline-block"></span>
+                        <span>Blue Screen</span>
+                    </button>
+
+                    <button onclick="setStageBackground('black')" data-bg="black" class="bg-mode-btn px-2.5 py-1 rounded-lg text-[11px] font-medium flex items-center gap-1.5 bg-studio-950 text-zinc-400 border border-zinc-800 hover:text-zinc-200 cursor-pointer">
+                        <span class="w-2.5 h-2.5 rounded-full bg-black border border-zinc-600 inline-block"></span>
+                        <span>Hitam Pekat</span>
+                    </button>
+
+                    <button onclick="setStageBackground('transparent')" data-bg="transparent" class="bg-mode-btn px-2.5 py-1 rounded-lg text-[11px] font-medium flex items-center gap-1.5 bg-studio-950 text-zinc-400 border border-zinc-800 hover:text-zinc-200 cursor-pointer">
+                        <span class="w-2.5 h-2.5 rounded-full bg-zinc-500 inline-block"></span>
+                        <span>Transparan</span>
+                    </button>
+                </div>
+
+                <!-- Pilihan Rasio Preview (Desktop 16:9 vs TikTok 9:16 Guide) -->
+                <div class="flex items-center gap-1.5">
+                    <button onclick="toggleTikTokGuide()" id="btn-tiktok-guide" class="px-2.5 py-1 rounded-lg text-[11px] font-medium bg-studio-950 text-zinc-400 border border-zinc-800 hover:text-zinc-200 flex items-center gap-1.5 transition cursor-pointer" title="Tampilkan garis batas aman layar HP TikTok Live">
+                        <i data-lucide="smartphone" class="w-3 h-3 text-pink-400"></i>
+                        <span>Safe-Zone TikTok</span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- KANVAS UTAMA (YANG DITANGKAP OLEH OBS / TIKTOK LIVE STUDIO) -->
+            <div id="preview-stage" style="background-color: #00FF00;" class="flex-1 w-full rounded-2xl border border-zinc-800 relative overflow-hidden flex flex-col justify-end items-center transition-colors duration-200 shadow-2xl">
+                
+                <!-- Feed Video Webcam (Tersembunyi secara default) -->
+                <video id="webcam-video" autoplay playsinline muted class="hidden absolute inset-0 w-full h-full object-cover scale-x-[-1] z-0"></video>
+
+                <!-- Panduan Safe-Zone TikTok Live (Opsional, otomatis hilang saat Broadcast Mode) -->
+                <div id="tiktok-safe-guide" class="hidden absolute inset-y-0 w-[340px] sm:w-[380px] border-x-2 border-dashed border-pink-500/60 pointer-events-none z-10 flex flex-col justify-between p-4">
+                    <div class="bg-black/60 backdrop-blur-sm text-pink-300 text-[10px] font-semibold px-2.5 py-1 rounded-full self-center border border-pink-500/30">
+                        Area Layar Vertikal TikTok (9:16)
+                    </div>
+                    <div class="h-32 rounded-xl border border-dashed border-amber-400/50 bg-amber-500/10 flex items-center justify-center text-center p-2">
+                        <span class="text-[10px] text-amber-200 font-medium">⚠️ Area Kolom Komentar & Gift TikTok Live<br>(Usahakan subtitle berada di atas kotak ini)</span>
+                    </div>
+                </div>
+
+                <!-- CONTAINER OVERLAY SUBTITLE ESTETIK -->
+                <div id="subtitle-anchor" style="padding-bottom: 14%;" class="relative z-20 w-full max-w-4xl px-6 flex flex-col items-center justify-center text-center pointer-events-none transition-all duration-200">
+                    <div id="subtitle-box" style="font-family: 'Montserrat', sans-serif; font-size: 36px; font-weight: 900; color: #ffffff; border-radius: 16px; padding: 10px 22px;" class="text-stroke-strong uppercase leading-snug tracking-wide transition-all duration-150">
+                        <span class="opacity-90">KLIK </span><span style="color: #fde047;" class="word-active-pop">"MULAI SUBTITLE"</span><span class="opacity-90"> UNTUK BICARA</span>
+                    </div>
+                </div>
+
+            </div>
+        </section>
+    </main>
+
+    <!-- MODAL PANDUAN INTEGRASI OBS STUDIO & TIKTOK LIVE STUDIO -->
+    <div id="obs-modal" class="hidden fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="bg-studio-900 border border-zinc-800 rounded-2xl max-w-xl w-full p-5 sm:p-6 shadow-2xl space-y-4">
+            <div class="flex items-center justify-between border-b border-zinc-800 pb-3">
+                <div class="flex items-center gap-2.5">
+                    <div class="w-8 h-8 rounded-lg bg-emerald-500/15 border border-emerald-500/30 flex items-center justify-center">
+                        <i data-lucide="cast" class="w-4 h-4 text-emerald-400"></i>
+                    </div>
+                    <div>
+                        <h2 class="font-bold text-sm sm:text-base text-white">Panduan Integrasi ke OBS & TikTok Live Studio</h2>
+                        <p class="text-xs text-zinc-400">Langkah cepat menampilkan subtitle transparan di layar live kamu</p>
+                    </div>
+                </div>
+                <button onclick="closeObsModal()" class="p-1.5 rounded-lg hover:bg-studio-800 text-zinc-400 hover:text-white cursor-pointer">
+                    <i data-lucide="x" class="w-4 h-4"></i>
+                </button>
+            </div>
+
+            <div class="space-y-3 text-xs text-zinc-300 leading-relaxed">
+                <div class="p-3.5 rounded-xl bg-studio-950 border border-zinc-800/90 space-y-1.5">
+                    <h3 class="font-bold text-emerald-400 flex items-center gap-1.5">
+                        <span>1.</span> Metode Chroma Key (Paling Stabil & Direkomendasikan)
+                    </h3>
+                    <ol class="list-decimal list-inside space-y-1 text-zinc-300 pl-1">
+                        <li>Pastikan Latar Output di atas dipilih ke <strong>Green Screen (#00FF00)</strong> atau <strong>Blue Screen</strong>.</li>
+                        <li>Klik tombol <strong>Mulai Subtitle</strong> dan izinkan akses Mikrofon di browser.</li>
+                        <li>Tekan tombol <kbd class="px-1.5 py-0.5 bg-studio-800 rounded border border-zinc-700 text-white">H</kbd> atau klik <strong>Mode Broadcast</strong> agar layar penuh bersih tanpa tombol.</li>
+                        <li>Di <strong>TikTok Live Studio / OBS</strong>: Tambahkan Source → <strong>Window Capture</strong> → Pilih jendela browser ini.</li>
+                        <li>Tambahkan Filter/Efek <strong>Chroma Key</strong> pada source tersebut (pilih warna Hijau/Biru) agar latar belakang hilang dan hanya menyisakan subtitle estetik!</li>
+                    </ol>
+                </div>
+
+                <div class="p-3.5 rounded-xl bg-studio-950 border border-zinc-800/90 space-y-1.5">
+                    <h3 class="font-bold text-violet-400 flex items-center gap-1.5">
+                        <span>2.</span> Tips Anti-Tertutup Komentar TikTok
+                    </h3>
+                    <p class="text-zinc-400">Aktifkan tombol <strong>Safe-Zone TikTok</strong> di atas kanvas untuk memastikan posisi subtitle berada tepat di atas kolom komentar penonton.</p>
+                </div>
+            </div>
+
+            <div class="flex justify-end gap-2 pt-2">
+                <button onclick="closeObsModal()" class="px-4 py-2 rounded-xl bg-violet-600 hover:bg-violet-500 text-white font-semibold text-xs transition cursor-pointer">
+                    Siap Mengerti!
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Inisialisasi Lucide Icons
+        lucide.createIcons();
+
+        // ==========================================
+        // STATE APLIKASI & KONFIGURASI DEFAULT
+        // ==========================================
+        const state = {
+            isListening: false,
+            isBroadcastMode: false,
+            isWebcamActive: false,
+            webcamMirrored: true,
+            showTikTokGuide: false,
+            stageBg: 'green',
+            language: 'id-ID',
+            autoClearSeconds: 3.5,
+            maxWords: 8,
+            textTransform: 'uppercase',
+            position: 'bottom',
+            marginV: 14,
+            fontFamily: "'Montserrat', sans-serif",
+            fontSize: 36,
+            fontWeight: '900',
+            textColor: '#ffffff',
+            highlightColor: '#fde047',
+            bgColor: '#000000',
+            bgOpacity: 0,
+            borderRadius: 16,
+            textEffect: 'stroke-strong',
+            animation: 'anim-pop-bounce',
+            activePreset: 'tiktok'
+        };
+
+        // Daftar kata sensitif dasar untuk filter opsional
+        const profanityList = ['anjing', 'babi', 'bangsat', 'kontol', 'memek', 'asu', 'bajingan', 'tolol', 'goblok', 'fuck', 'shit', 'bitch'];
+
+        let recognition = null;
+        let clearTimeoutId = null;
+        let audioContext = null;
+        let analyser = null;
+        let microphoneStream = null;
+        let visualizerRafId = null;
+        let webcamStream = null;
+
+        // ==========================================
+        // SISTEM NOTIFIKASI TOAST
+        // ==========================================
+        function showToast(message, type = 'info') {
+            const container = document.getElementById('toast-container');
+            const toast = document.createElement('div');
+            
+            const colors = {
+                info: 'bg-studio-900 border-violet-500/50 text-zinc-100',
+                success: 'bg-studio-900 border-emerald-500/50 text-emerald-200',
+                error: 'bg-studio-900 border-rose-500/50 text-rose-200'
+            };
+
+            toast.className = `pointer-events-auto px-4 py-2.5 rounded-xl border ${colors[type] || colors.info} shadow-2xl backdrop-blur-md text-xs font-medium flex items-center gap-2 transition-all duration-300 transform translate-y-0 opacity-100`;
+            toast.innerHTML = `<span>${message}</span>`;
+            container.appendChild(toast);
+
+            setTimeout(() => {
+                toast.style.opacity = '0';
+                toast.style.transform = 'translateY(-8px)';
+                setTimeout(() => toast.remove(), 300);
+            }, 3200);
+        }
+
+        // ==========================================
+        // NAVIGASI TAB & MODE BROADCAST (SHORTCUT H)
+        // ==========================================
+        function switchTab(tabName) {
+            ['presets', 'custom', 'audio'].forEach(t => {
+                document.getElementById(`tab-panel-${t}`).classList.add('hidden');
+                const btn = document.getElementById(`tab-btn-${t}`);
+                btn.classList.remove('bg-studio-800', 'text-white', 'shadow-sm', 'font-semibold');
+                btn.classList.add('text-zinc-400', 'font-medium');
+            });
+
+            document.getElementById(`tab-panel-${tabName}`).classList.remove('hidden');
+            const activeBtn = document.getElementById(`tab-btn-${tabName}`);
+            activeBtn.classList.add('bg-studio-800', 'text-white', 'shadow-sm', 'font-semibold');
+            activeBtn.classList.remove('text-zinc-400', 'font-medium');
+        }
+
+        function toggleBroadcastMode() {
+            state.isBroadcastMode = !state.isBroadcastMode;
+            const exitPill = document.getElementById('broadcast-exit-pill');
+            const guide = document.getElementById('tiktok-safe-guide');
+
+            if (state.isBroadcastMode) {
+                document.body.classList.add('broadcast-mode');
+                exitPill.classList.remove('hidden');
+                if (state.showTikTokGuide) guide.classList.add('hidden');
+                showToast('Mode Broadcast Aktif! Tekan H atau arahkan kursor ke pojok kanan atas untuk kembali.', 'info');
+            } else {
+                document.body.classList.remove('broadcast-mode');
+                exitPill.classList.add('hidden');
+                if (state.showTikTokGuide) guide.classList.remove('hidden');
+            }
+        }
+
+        // Keyboard shortcut 'H' untuk menyembunyikan/menampilkan UI
+        document.addEventListener('keydown', (e) => {
+            if (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT' || e.target.tagName === 'TEXTAREA') return;
+            if (e.key.toLowerCase() === 'h') {
+                toggleBroadcastMode();
+            }
+        });
+
+        function openObsModal() {
+            document.getElementById('obs-modal').classList.remove('hidden');
+        }
+        function closeObsModal() {
+            document.getElementById('obs-modal').classList.add('hidden');
+        }
+
+        // ==========================================
+        // KONTROL LATAR BELAKANG STAGE & SAFE-ZONE
+        // ==========================================
+        function setStageBackground(bgType) {
+            state.stageBg = bgType;
+            const stage = document.getElementById('preview-stage');
+            stage.classList.remove('bg-checkerboard');
+
+            if (bgType === 'green') stage.style.backgroundColor = '#00FF00';
+            else if (bgType === 'blue') stage.style.backgroundColor = '#0000FF';
+            else if (bgType === 'black') stage.style.backgroundColor = '#000000';
+            else if (bgType === 'transparent') {
+                stage.style.backgroundColor = 'transparent';
+                stage.classList.add('bg-checkerboard');
+            }
+
+            // Update styling tombol aktif
+            document.querySelectorAll('.bg-mode-btn').forEach(btn => {
+                if (btn.dataset.bg === bgType) {
+                    btn.className = 'bg-mode-btn px-2.5 py-1 rounded-lg text-[11px] font-semibold flex items-center gap-1.5 bg-violet-600/25 text-violet-200 border border-violet-500/50 cursor-pointer';
+                } else {
+                    btn.className = 'bg-mode-btn px-2.5 py-1 rounded-lg text-[11px] font-medium flex items-center gap-1.5 bg-studio-950 text-zinc-400 border border-zinc-800 hover:text-zinc-200 cursor-pointer';
+                }
+            });
+        }
+
+        function toggleTikTokGuide() {
+            state.showTikTokGuide = !state.showTikTokGuide;
+            const guide = document.getElementById('tiktok-safe-guide');
+            const btn = document.getElementById('btn-tiktok-guide');
+            
+            if (state.showTikTokGuide) {
+                guide.classList.remove('hidden');
+                btn.classList.add('bg-pink-500/20', 'text-pink-200', 'border-pink-500/50');
+                btn.classList.remove('bg-studio-950', 'text-zinc-400', 'border-zinc-800');
+            } else {
+                guide.classList.add('hidden');
+                btn.classList.remove('bg-pink-500/20', 'text-pink-200', 'border-pink-500/50');
+                btn.classList.add('bg-studio-950', 'text-zinc-400', 'border-zinc-800');
+            }
+        }
+
+        // ==========================================
+        // INTEGRASI KAMERA WEBCAM (OPSIONAL)
+        // ==========================================
+        async function toggleWebcam() {
+            const videoEl = document.getElementById('webcam-video');
+            const labelEl = document.getElementById('webcam-btn-label');
+
+            if (!state.isWebcamActive) {
+                try {
+                    webcamStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user', width: { ideal: 1280 }, height: { ideal: 720 } }, audio: false });
+                    videoEl.srcObject = webcamStream;
+                    videoEl.classList.remove('hidden');
+                    state.isWebcamActive = true;
+                    labelEl.textContent = 'Matikan Kamera';
+                    showToast('Kamera Webcam aktif sebagai latar belakang!', 'success');
+                } catch (err) {
+                    showToast('Gagal mengakses kamera. Pastikan izin kamera diberikan.', 'error');
+                }
+            } else {
+                if (webcamStream) {
+                    webcamStream.getTracks().forEach(track => track.stop());
+                    webcamStream = null;
+                }
+                videoEl.srcObject = null;
+                videoEl.classList.add('hidden');
+                state.isWebcamActive = false;
+                labelEl.textContent = 'Nyalakan Kamera';
+                showToast('Kamera dimatikan.', 'info');
+            }
+        }
+
+        function toggleMirrorWebcam() {
+            state.webcamMirrored = !state.webcamMirrored;
+            const videoEl = document.getElementById('webcam-video');
+            if (state.webcamMirrored) {
+                videoEl.classList.add('scale-x-[-1]');
+            } else {
+                videoEl.classList.remove('scale-x-[-1]');
+            }
+        }
+
+        // ==========================================
+        // MESIN PRESET & KUSTOMISASI ESTETIKA SUBTITLE
+        // ==========================================
+        const presetsConfig = {
+            tiktok: {
+                fontFamily: "'Montserrat', sans-serif",
+                fontSize: 38,
+                fontWeight: '900',
+                textColor: '#ffffff',
+                highlightColor: '#fde047',
+                bgColor: '#000000',
+                bgOpacity: 0,
+                borderRadius: 16,
+                textEffect: 'stroke-strong',
+                animation: 'anim-pop-bounce',
+                textTransform: 'uppercase'
+            },
+            kawaii: {
+                fontFamily: "'Fredoka', sans-serif",
+                fontSize: 32,
+                fontWeight: '600',
+                textColor: '#831843',
+                highlightColor: '#db2777',
+                bgColor: '#fdf2f8',
+                bgOpacity: 92,
+                borderRadius: 28,
+                textEffect: 'none',
+                animation: 'anim-pop-bounce',
+                textTransform: 'none'
+            },
+            podcast: {
+                fontFamily: "'Plus Jakarta Sans', sans-serif",
+                fontSize: 30,
+                fontWeight: '600',
+                textColor: '#ffffff',
+                highlightColor: '#c4b5fd',
+                bgColor: '#0f0f14',
+                bgOpacity: 85,
+                borderRadius: 999,
+                textEffect: 'none',
+                animation: 'anim-fade-up',
+                textTransform: 'none'
+            },
+            cyberpunk: {
+                fontFamily: "'Space Grotesk', sans-serif",
+                fontSize: 36,
+                fontWeight: '700',
+                textColor: '#67e8f9',
+                highlightColor: '#e879f9',
+                bgColor: '#09090b',
+                bgOpacity: 45,
+                borderRadius: 12,
+                textEffect: 'glow-cyber',
+                animation: 'anim-slide',
+                textTransform: 'uppercase'
+            },
+            cinema: {
+                fontFamily: "'Poppins', sans-serif",
+                fontSize: 32,
+                fontWeight: '600',
+                textColor: '#fde047',
+                highlightColor: '#ffffff',
+                bgColor: '#000000',
+                bgOpacity: 0,
+                borderRadius: 8,
+                textEffect: 'cinema-shadow',
+                animation: 'anim-fade-up',
+                textTransform: 'none'
+            }
+        };
+
+        function applyPreset(presetKey) {
+            const p = presetsConfig[presetKey];
+            if (!p) return;
+
+            state.activePreset = presetKey;
+            Object.assign(state, p);
+
+            // Sinkronkan ke UI kontrol manual
+            document.getElementById('ctrl-font-family').value = p.fontFamily;
+            document.getElementById('ctrl-font-size').value = p.fontSize;
+            document.getElementById('ctrl-font-weight').value = p.fontWeight;
+            document.getElementById('ctrl-text-color').value = p.textColor;
+            document.getElementById('ctrl-highlight-color').value = p.highlightColor;
+            document.getElementById('ctrl-bg-color').value = p.bgColor;
+            document.getElementById('ctrl-bg-opacity').value = p.bgOpacity;
+            document.getElementById('ctrl-border-radius').value = Math.min(p.borderRadius, 40);
+            document.getElementById('ctrl-text-effect').value = p.textEffect;
+            document.getElementById('ctrl-animation').value = p.animation;
+
+            setTextTransform(p.textTransform, false);
+            syncControlLabels();
+            renderSubtitleStyle();
+
+            // Highlight kartu preset yang dipilih
+            document.querySelectorAll('.preset-card').forEach(card => {
+                card.classList.remove('border-2', 'border-violet-500');
+                card.classList.add('border', 'border-zinc-800');
+            });
+            const activeCard = document.getElementById(`preset-card-${presetKey}`);
+            if (activeCard) {
+                activeCard.classList.remove('border', 'border-zinc-800');
+                activeCard.classList.add('border-2', 'border-violet-500');
+            }
+        }
+
+        function updateStyleFromControls() {
+            state.fontFamily = document.getElementById('ctrl-font-family').value;
+            state.fontSize = parseInt(document.getElementById('ctrl-font-size').value, 10);
+            state.fontWeight = document.getElementById('ctrl-font-weight').value;
+            state.textColor = document.getElementById('ctrl-text-color').value;
+            state.highlightColor = document.getElementById('ctrl-highlight-color').value;
+            state.bgColor = document.getElementById('ctrl-bg-color').value;
+            state.bgOpacity = parseInt(document.getElementById('ctrl-bg-opacity').value, 10);
+            state.borderRadius = parseInt(document.getElementById('ctrl-border-radius').value, 10);
+            state.textEffect = document.getElementById('ctrl-text-effect').value;
+            state.animation = document.getElementById('ctrl-animation').value;
+            state.marginV = parseInt(document.getElementById('ctrl-margin-v').value, 10);
+            state.maxWords = parseInt(document.getElementById('ctrl-max-words').value, 10);
+
+            syncControlLabels();
+            renderSubtitleStyle();
+        }
+
+        function syncControlLabels() {
+            document.getElementById('val-font-size').textContent = `${state.fontSize}px`;
+            document.getElementById('val-bg-opacity').textContent = `${state.bgOpacity}%`;
+            document.getElementById('val-border-radius').textContent = `${state.borderRadius}px`;
+            document.getElementById('val-margin-v').textContent = `${state.marginV}%`;
+            document.getElementById('val-max-words').textContent = `${state.maxWords} kata`;
+        }
+
+        function setTextTransform(transformVal, shouldRender = true) {
+            state.textTransform = transformVal;
+            document.querySelectorAll('.transform-btn').forEach(btn => {
+                if (btn.dataset.transform === transformVal) {
+                    btn.className = 'transform-btn py-1 rounded text-[11px] font-semibold bg-violet-600 text-white cursor-pointer';
+                } else {
+                    btn.className = 'transform-btn py-1 rounded text-[11px] font-medium text-zinc-400 hover:text-white cursor-pointer';
+                }
+            });
+            if (shouldRender) renderSubtitleStyle();
+        }
+
+        function setSubtitlePosition(pos) {
+            state.position = pos;
+            document.querySelectorAll('.pos-btn').forEach(btn => {
+                if (btn.dataset.pos === pos) {
+                    btn.className = 'pos-btn py-1.5 rounded text-xs font-semibold bg-violet-600 text-white cursor-pointer';
+                } else {
+                    btn.className = 'pos-btn py-1.5 rounded text-xs font-medium text-zinc-400 hover:text-white cursor-pointer';
+                }
+            });
+            renderSubtitleStyle();
+        }
+
+        function hexToRgba(hex, opacityPercent) {
+            const cleanHex = hex.replace('#', '');
+            const r = parseInt(cleanHex.substring(0, 2), 16);
+            const g = parseInt(cleanHex.substring(2, 4), 16);
+            const b = parseInt(cleanHex.substring(4, 6), 16);
+            return `rgba(${r}, ${g}, ${b}, ${opacityPercent / 100})`;
+        }
+
+        function renderSubtitleStyle() {
+            const stage = document.getElementById('preview-stage');
+            const anchor = document.getElementById('subtitle-anchor');
+            const box = document.getElementById('subtitle-box');
+
+            // Atur posisi vertikal pada Stage
+            anchor.style.paddingTop = '0px';
+            anchor.style.paddingBottom = '0px';
+            if (state.position === 'top') {
+                stage.style.justifyContent = 'flex-start';
+                anchor.style.paddingTop = `${state.marginV}%`;
+            } else if (state.position === 'center') {
+                stage.style.justifyContent = 'center';
+            } else {
+                stage.style.justifyContent = 'flex-end';
+                anchor.style.paddingBottom = `${state.marginV}%`;
+            }
+
+            // Terapkan Gaya Tipografi & Latar Kotak
+            box.style.fontFamily = state.fontFamily;
+            box.style.fontSize = `${state.fontSize}px`;
+            box.style.fontWeight = state.fontWeight;
+            box.style.color = state.textColor;
+            box.style.backgroundColor = hexToRgba(state.bgColor, state.bgOpacity);
+            box.style.borderRadius = `${state.borderRadius}px`;
+            box.style.textTransform = state.textTransform;
+
+            // Padding dinamis berdasarkan apakah latar kotak aktif
+            if (state.bgOpacity > 5) {
+                box.style.padding = '12px 26px';
+                box.style.boxShadow = '0 10px 30px rgba(0, 0, 0, 0.28)';
+                box.style.backdropFilter = 'blur(8px)';
+            } else {
+                box.style.padding = '6px 16px';
+                box.style.boxShadow = 'none';
+                box.style.backdropFilter = 'none';
+            }
+
+            // Efek Teks (Outline / Shadow / Neon)
+            box.classList.remove('text-stroke-strong', 'text-stroke-soft', 'text-glow-cyber', 'text-cinema-shadow');
+            if (state.textEffect === 'stroke-strong') box.classList.add('text-stroke-strong');
+            else if (state.textEffect === 'stroke-soft') box.classList.add('text-stroke-soft');
+            else if (state.textEffect === 'glow-cyber') box.classList.add('text-glow-cyber');
+            else if (state.textEffect === 'cinema-shadow') box.classList.add('text-cinema-shadow');
+        }
+
+        // ==========================================
+        // RENDER TEKS SUBTITLE DENGAN HIGHLIGHT KATA AKTIF
+        // ==========================================
+        function filterProfanity(text) {
+            if (!document.getElementById('ctrl-profanity').checked) return text;
+            let cleaned = text;
+            profanityList.forEach(word => {
+                const regex = new RegExp(`\\b${word}\\b`, 'gi');
+                cleaned = cleaned.replace(regex, '*'.repeat(word.length));
+            });
+            return cleaned;
+        }
+
+        function displaySubtitleText(rawText, isInterim = false) {
+            const box = document.getElementById('subtitle-box');
+            if (!rawText || !rawText.trim()) return;
+
+            const filtered = filterProfanity(rawText.trim());
+            const words = filtered.split(/\s+/);
+            
+            // Potong agar tetap estetik & tidak memenuhi layar (ambil N kata terakhir)
+            const visibleWords = words.slice(-state.maxWords);
+
+            // Sorot kata terakhir yang sedang diucapkan dengan warna highlight
+            const htmlWords = visibleWords.map((word, index) => {
+                const isLastWord = index === visibleWords.length - 1;
+                if (isLastWord) {
+                    return `<span style="color: ${state.highlightColor};" class="word-active-pop">${escapeHtml(word)}</span>`;
+                }
+                return `<span>${escapeHtml(word)}</span>`;
+            }).join(' ');
+
+            box.innerHTML = htmlWords;
+            box.style.opacity = '1';
+            box.style.transform = 'scale(1)';
+
+            // Trigger animasi masuk jika belum tampil
+            if (box.dataset.visible !== 'true') {
+                box.dataset.visible = 'true';
+                box.classList.remove('anim-fade-up', 'anim-pop-bounce', 'anim-slide');
+                if (state.animation !== 'none') {
+                    void box.offsetWidth; // Force reflow
+                    box.classList.add(state.animation);
+                }
+            }
+
+            // Reset timer Auto-Clear setiap kali ada kata baru masuk
+            resetAutoClearTimer();
+        }
+
+        function resetAutoClearTimer() {
+            if (clearTimeoutId) clearTimeout(clearTimeoutId);
+            clearTimeoutId = setTimeout(() => {
+                const box = document.getElementById('subtitle-box');
+                box.style.opacity = '0';
+                box.dataset.visible = 'false';
+            }, state.autoClearSeconds * 1000);
+        }
+
+        function escapeHtml(str) {
+            const div = document.createElement('div');
+            div.textContent = str;
+            return div.innerHTML;
+        }
+
+        function triggerTestSubtitle() {
+            const input = document.getElementById('test-subtitle-input');
+            const text = input.value.trim() || 'Halo semuanya! Selamat datang di livestreaming hari ini ✨';
+            displaySubtitleText(text, false);
+        }
+
+        function updateBehaviorControls() {
+            state.autoClearSeconds = parseFloat(document.getElementById('ctrl-autoclear').value);
+            document.getElementById('val-autoclear').textContent = `${state.autoClearSeconds} detik`;
+        }
+
+        // ==========================================
+        // MESIN PENGENALAN SUARA REALTIME (WEB SPEECH API)
+        // ==========================================
+        function initSpeechRecognition() {
+            const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+            if (!SpeechRecognition) {
+                showToast('Browser kamu tidak mendukung Web Speech API. Gunakan Google Chrome atau Microsoft Edge.', 'error');
+                return null;
+            }
+
+            const recog = new SpeechRecognition();
+            recog.continuous = true;
+            recog.interimResults = true;
+            recog.maxAlternatives = 1;
+            recog.lang = state.language;
+
+            recog.onstart = () => {
+                updateListeningStatus(true);
+            };
+
+            recog.onresult = (event) => {
+                let interimTranscript = '';
+                let finalTranscript = '';
+
+                for (let i = event.resultIndex; i < event.results.length; ++i) {
+                    const transcript = event.results[i][0].transcript;
+                    if (event.results[i].isFinal) {
+                        finalTranscript += transcript;
+                    } else {
+                        interimTranscript += transcript;
+                    }
+                }
+
+                const currentText = finalTranscript || interimTranscript;
+                if (currentText) {
+                    displaySubtitleText(currentText, !finalTranscript);
+                }
+            };
+
+            recog.onerror = (event) => {
+                if (event.error === 'not-allowed') {
+                    showToast('Izin mikrofon ditolak! Klik ikon gembok di address bar browser untuk mengizinkan.', 'error');
+                    state.isListening = false;
+                    updateListeningStatus(false);
+                } else if (event.error !== 'no-speech' && event.error !== 'aborted') {
+                    console.warn('Speech recognition error:', event.error);
+                }
+            };
+
+            recog.onend = () => {
+                // Auto-restart otomatis jika masih dalam mode live streaming
+                const autoReconnect = document.getElementById('ctrl-autoreconnect').checked;
+                if (state.isListening && autoReconnect) {
+                    try {
+                        recog.lang = state.language;
+                        recog.start();
+                    } catch (e) {
+                        setTimeout(() => {
+                            if (state.isListening) recog.start();
+                        }, 250);
+                    }
+                } else {
+                    updateListeningStatus(false);
+                }
+            };
+
+            return recog;
+        }
+
+        async function toggleMicrophone() {
+            if (!state.isListening) {
+                if (!recognition) {
+                    recognition = initSpeechRecognition();
+                    if (!recognition) return;
+                }
+
+                try {
+                    recognition.lang = state.language;
+                    recognition.start();
+                    state.isListening = true;
+                    await startAudioVisualizer();
+                    showToast('Mikrofon aktif! Mulai berbicara untuk memunculkan subtitle.', 'success');
+                } catch (err) {
+                    showToast('Gagal memulai mikrofon. Coba muat ulang halaman.', 'error');
+                }
+            } else {
+                state.isListening = false;
+                if (recognition) {
+                    recognition.stop();
+                }
+                stopAudioVisualizer();
+                updateListeningStatus(false);
+                showToast('Pengenalan suara dijeda.', 'info');
+            }
+        }
+
+        function updateListeningStatus(active) {
+            const dot = document.getElementById('status-dot');
+            const text = document.getElementById('status-text');
+            const btn = document.getElementById('btn-mic-toggle');
+            const label = document.getElementById('mic-btn-label');
+
+            if (active) {
+                dot.className = 'w-2.5 h-2.5 rounded-full bg-emerald-400 animate-ping';
+                text.textContent = 'Live Listening';
+                text.className = 'text-xs font-semibold text-emerald-300';
+                btn.className = 'px-4 py-1.5 rounded-xl bg-rose-600 hover:bg-rose-500 text-white font-semibold text-xs shadow-lg shadow-rose-600/25 flex items-center gap-2 transition cursor-pointer';
+                label.textContent = 'Hentikan';
+            } else {
+                dot.className = 'w-2.5 h-2.5 rounded-full bg-zinc-500';
+                text.textContent = 'Standby';
+                text.className = 'text-xs font-semibold text-zinc-400';
+                btn.className = 'px-4 py-1.5 rounded-xl bg-gradient-to-r from-violet-600 to-fuchsia-600 hover:from-violet-500 hover:to-fuchsia-500 text-white font-semibold text-xs shadow-lg shadow-violet-600/25 flex items-center gap-2 transition cursor-pointer';
+                label.textContent = 'Mulai Subtitle';
+            }
+        }
+
+        function changeRecognitionLanguage() {
+            state.language = document.getElementById('ctrl-language').value;
+            if (state.isListening && recognition) {
+                recognition.stop(); // Akan otomatis restart dengan bahasa baru via onend
+                showToast(`Bahasa diubah ke ${state.language}`, 'info');
+            }
+        }
+
+        function quickSetLang(langCode) {
+            document.getElementById('ctrl-language').value = langCode;
+            changeRecognitionLanguage();
+        }
+
+        // ==========================================
+        // AUDIO VISUALIZER REALTIME (WEB AUDIO API)
+        // ==========================================
+        async function startAudioVisualizer() {
+            try {
+                microphoneStream = await navigator.mediaDevices.getUserMedia({ audio: true, video: false });
+                audioContext = new (window.AudioContext || window.webkitAudioContext)();
+                analyser = audioContext.createAnalyser();
+                analyser.fftSize = 32;
+
+                const source = audioContext.createMediaStreamSource(microphoneStream);
+                source.connect(analyser);
+
+                const dataArray = new Uint8Array(analyser.frequencyBinCount);
+                const bars = document.getElementById('audio-visualizer').children;
+
+                function renderBars() {
+                    if (!state.isListening) return;
+                    analyser.getByteFrequencyData(dataArray);
+
+                    for (let i = 0; i < bars.length; i++) {
+                        const val = dataArray[i + 1] || 0;
+                        const heightPx = Math.max(4, Math.min(16, (val / 255) * 18));
+                        bars[i].style.height = `${heightPx}px`;
+                    }
+                    visualizerRafId = requestAnimationFrame(renderBars);
+                }
+                renderBars();
+            } catch (e) {
+                console.warn('Audio visualizer tidak tersedia:', e);
+            }
+        }
+
+        function stopAudioVisualizer() {
+            if (visualizerRafId) cancelAnimationFrame(visualizerRafId);
+            if (microphoneStream) {
+                microphoneStream.getTracks().forEach(t => t.stop());
+                microphoneStream = null;
+            }
+            if (audioContext && audioContext.state !== 'closed') {
+                audioContext.close();
+                audioContext = null;
+            }
+            const bars = document.getElementById('audio-visualizer').children;
+            for (let i = 0; i < bars.length; i++) {
+                bars[i].style.height = '4px';
+            }
+        }
+
+        // Inisialisasi awal tampilan
+        applyPreset('tiktok');
+        renderSubtitleStyle();
+    </script>
+</body>
+</html>
